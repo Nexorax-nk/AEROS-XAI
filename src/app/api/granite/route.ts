@@ -1,21 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
+import { putStrategyRecommendation } from "@/lib/db/dynamodb";
 
 // Standard WatsonX Endpoint for text generation
-const WATSONX_URL = "https://us-south.ml.cloud.ibm.com/ml/v1-beta/generation/text?version=2023-05-29";
+const WATSONX_URL =
+  "https://us-south.ml.cloud.ibm.com/ml/v1-beta/generation/text?version=2023-05-29";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { 
-      vehicleLoss, 
-      driverLoss, 
-      contextLoss, 
-      vehicleConcern, 
-      driverConcern, 
-      pushMode, 
-      weather,
-      trackGrip 
+    const {
+      sessionId = "default-session",
+      vehicleLoss = 0.15,
+      driverLoss = 0.18,
+      contextLoss = 0.02,
+      vehicleConcern = "None (Nominal)",
+      driverConcern = "None (Alert)",
+      pushMode = "Balanced",
+      weather = "Dry",
+      trackGrip = 0.98,
     } = body;
+
+    const totalLoss =
+      Math.round((Number(vehicleLoss) + Number(driverLoss) + Number(contextLoss)) * 100) / 100;
+    const totalSum = Math.max(0.01, totalLoss);
+    const attribution = {
+      vehicle: Math.round((Number(vehicleLoss) / totalSum) * 100),
+      driver: Math.round((Number(driverLoss) / totalSum) * 100),
+      track: Math.round((Number(contextLoss) / totalSum) * 100),
+    };
 
     const apiKey = process.env.WATSONX_APIKEY;
     const projectId = process.env.WATSONX_PROJECT_ID;
@@ -48,14 +60,13 @@ Format your response strictly as a JSON object:
 
     // If WatsonX environment variables are provided, perform actual API call
     if (apiKey && projectId) {
-      // 1. Get an IAM access token
       const tokenResponse = await fetch("https://iam.cloud.ibm.com/identity/token", {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
-          "Accept": "application/json"
+          Accept: "application/json",
         },
-        body: `grant_type=urn:ibm:params:oauth:grant-type:apikey&apikey=${apiKey}`
+        body: `grant_type=urn:ibm:params:oauth:grant-type:apikey&apikey=${apiKey}`,
       });
 
       if (!tokenResponse.ok) {
@@ -65,12 +76,11 @@ Format your response strictly as a JSON object:
       const tokenData = await tokenResponse.json();
       const accessToken = tokenData.access_token;
 
-      // 2. Call WatsonX generation endpoint
       const genResponse = await fetch(WATSONX_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${accessToken}`
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           model_id: modelId,
@@ -79,9 +89,9 @@ Format your response strictly as a JSON object:
           parameters: {
             decoding_method: "greedy",
             max_new_tokens: 300,
-            temperature: 0.1
-          }
-        })
+            temperature: 0.1,
+          },
+        }),
       });
 
       if (!genResponse.ok) {
@@ -91,48 +101,72 @@ Format your response strictly as a JSON object:
       const genData = await genResponse.json();
       const generatedText = genData.results[0].generated_text.trim();
 
-      // Attempt to extract and parse the JSON block
+      let parsedAction = "Modify Strategy (Granite Live)";
+      let parsedReason = generatedText;
+      let parsedGain = 0.3;
+      let parsedUrgency: "Low" | "Medium" | "High" = "Medium";
+      let source = "IBM Granite Live API (Unformatted)";
+
       try {
         const jsonMatch = generatedText.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
           const parsed = JSON.parse(jsonMatch[0]);
-          return NextResponse.json({
-            ...parsed,
-            source: "IBM Granite Live API",
-            model: modelId,
-            tokensUsed: genData.results[0].generated_token_count,
-            latencyMs: 1200 // estimated or calculated
-          });
+          parsedAction = parsed.action || parsedAction;
+          parsedReason = parsed.reason || parsedReason;
+          parsedGain = Number(parsed.expectedGain ?? 0.3);
+          if (
+            parsed.urgency === "Low" ||
+            parsed.urgency === "Medium" ||
+            parsed.urgency === "High"
+          ) {
+            parsedUrgency = parsed.urgency;
+          }
+          source = "IBM Granite Live API";
         }
-      } catch (e) {
-        // Fallback to text wrapping if JSON parse fails
-        return NextResponse.json({
-          action: "Modify Strategy (Granite Live)",
-          reason: generatedText,
-          expectedGain: 0.3,
-          urgency: "Medium",
-          source: "IBM Granite Live API (Unformatted)",
-          model: modelId
-        });
+      } catch {
+        // Keep unformatted fallback values
       }
+
+      const { storageMode } = await putStrategyRecommendation({
+        sessionId: String(sessionId),
+        timestampMs: Date.now(),
+        action: parsedAction,
+        reason: parsedReason,
+        expectedGain: parsedGain,
+        urgency: parsedUrgency,
+        totalLoss,
+        attribution,
+        source,
+        model: modelId,
+      });
+
+      return NextResponse.json({
+        action: parsedAction,
+        reason: parsedReason,
+        expectedGain: parsedGain,
+        urgency: parsedUrgency,
+        source,
+        model: modelId,
+        tokensUsed: genData.results[0].generated_token_count,
+        latencyMs: 1200,
+        storageMode,
+        sessionId,
+      });
     }
 
     // High-fidelity simulation fallback when WatsonX keys are missing (Out-of-the-box mode)
-    // Simulate API network delay
-    await new Promise(resolve => setTimeout(resolve, 350));
-
     let action = "Maintain Stint Strategy";
     let reason = `Telemetry indicates balanced performance. Vehicle loss is +${vehicleLoss}s/lap (${vehicleConcern}), Driver loss is +${driverLoss}s/lap (${driverConcern}). Engine thermals and biometric load remain within baseline tolerances.`;
     let expectedGain = 0.0;
-    let urgency = "Low";
+    let urgency: "Low" | "Medium" | "High" = "Low";
 
-    if (weather !== 'Dry' && trackGrip < 0.75) {
+    if (weather !== "Dry" && trackGrip < 0.75) {
       action = "Box for Intermediate Tyres";
       reason = `IBM Granite Warning: Environmental tracking identifies significant grip drop (coefficient: ${trackGrip}) due to progressive track saturation (${weather}). Immediate pit window entry is advised. Fitting intermediate tyre compounds will restore lateral traction and recover -${(4.5 * (1 - trackGrip)).toFixed(2)}s/lap telemetry degradation.`;
       expectedGain = 3.2;
       urgency = "High";
-    } else if (vehicleConcern.includes("Rear Tire")) {
-      if (pushMode === 'Push' || pushMode === 'Qualy') {
+    } else if (String(vehicleConcern).includes("Rear Tire")) {
+      if (pushMode === "Push" || pushMode === "Qualy") {
         action = "Switch Engine Mode to Conserve-Rear / Lower Push Mode";
         reason = `IBM Granite Diagnostic: Heavy thermal load on rear axle (rear wear at accelerated multiplier) is degrading traction efficiency. Switching engine maps to lower throttle torque curves out of low-speed sectors will cool tyre carcass cores, saving rubber life and recovering +0.35s/lap over the stint.`;
         expectedGain = 0.35;
@@ -143,34 +177,56 @@ Format your response strictly as a JSON object:
         expectedGain = 1.6;
         urgency = "High";
       }
-    } else if (driverConcern.includes("Fatigue") || driverConcern.includes("Consistency")) {
+    } else if (
+      String(driverConcern).includes("Fatigue") ||
+      String(driverConcern).includes("Consistency")
+    ) {
       action = "Enable Active Strategy Feedback (Co-Pilot Command)";
       reason = `IBM Granite Cognitive Attributor: High driver fatigue indicators (stress/fatigue sliders elevated) correspond to +${driverLoss}s/lap loss in braking sectors. Shift braking migrations +1.5% forward to stabilize the rear and alleviate driver workload. Real-time audio coaching will assist in normalizing throttle entry points.`;
       expectedGain = 0.25;
       urgency = "Medium";
-    } else if (vehicleConcern.includes("Brake")) {
+    } else if (String(vehicleConcern).includes("Brake")) {
       action = "Implement 80m Lift & Coast (Turn 1 / Stowe)";
       reason = `IBM Granite Thermal Alert: Front brake temps have crossed 780°C threshold. Implementing lift-and-coast strategy will use aerodynamic drag rather than thermal friction for initial deceleration, cooling brake assemblies by 110°C and recovering brake pedal consistency.`;
       expectedGain = 0.3;
       urgency = "Medium";
-    } else if (pushMode === 'Balanced' && vehicleLoss < 0.15 && driverLoss < 0.15) {
+    } else if (pushMode === "Balanced" && vehicleLoss < 0.15 && driverLoss < 0.15) {
       action = "Trigger Strategic Overtake Mode";
       reason = `IBM Granite Performance Optimization: Driver biometrics are excellent (Low fatigue) and car systems are nominal (Index > 90). The ahead vehicle is within drag reduction system (DRS) range. Instruct driver to push for 3 consecutive laps using battery deployment.`;
       expectedGain = 0.45;
       urgency = "Low";
     }
 
+    const fallbackModel = "ibm/granite-20b-multilingual";
+    const fallbackSource = "IBM Granite (Mock Simulation Node)";
+
+    const { storageMode } = await putStrategyRecommendation({
+      sessionId: String(sessionId),
+      timestampMs: Date.now(),
+      action,
+      reason,
+      expectedGain,
+      urgency,
+      totalLoss,
+      attribution,
+      source: fallbackSource,
+      model: fallbackModel,
+    });
+
     return NextResponse.json({
       action,
       reason,
       expectedGain,
       urgency,
-      source: "IBM Granite (Mock Simulation Node)",
-      model: "ibm/granite-20b-multilingual",
+      source: fallbackSource,
+      model: fallbackModel,
       tokensUsed: 220,
-      latencyMs: 380
+      latencyMs: 380,
+      storageMode,
+      sessionId,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

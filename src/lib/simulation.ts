@@ -196,7 +196,17 @@ export function simulateStep(
   config: SimulationConfig,
   elapsedSec: number = 0.5
 ): TelemetryState {
-  const next = { ...currentState };
+  const next: TelemetryState = {
+    ...currentState,
+    tireWear: { ...currentState.tireWear },
+    tirePressure: { ...currentState.tirePressure },
+    tireTemp: { ...currentState.tireTemp },
+    brakeTemp: { ...currentState.brakeTemp },
+    brakeWear: { ...currentState.brakeWear },
+    suspensionTravel: { ...currentState.suspensionTravel },
+    suspensionCondition: { ...currentState.suspensionCondition },
+    sectorTimes: [...currentState.sectorTimes],
+  };
 
   // 1. Advance position along track
   next.distanceProgress += (next.speed * elapsedSec) / (5891 * 3.6) * 100; // 5891m is Silverstone lap length
@@ -470,7 +480,7 @@ export function runAgents(state: TelemetryState, config: SimulationConfig): Agen
 
   // --- Agent 3: Race Context Agent ---
   // Evaluates weather, grip, sector timing vs baseline
-  let contextIndex = Math.round(state.trackGrip * 100);
+  const contextIndex = Math.round(state.trackGrip * 100);
   
   // Track/Context Loss (sec/lap)
   // Grip of 0.98 is dry base. As it rains, grip drops, causing lap time loss

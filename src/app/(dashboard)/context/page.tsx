@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useSyncExternalStore } from "react";
 import { useTelemetry } from "@/context/TelemetryContext";
+
+const emptySubscribe = () => () => {};
 
 const S = {
   label: { fontSize: "8px", color: "#666", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase" as const, display: "block", marginBottom: "4px" },
@@ -14,8 +16,7 @@ const S = {
 
 export default function ContextPage() {
   const { telemetry } = useTelemetry();
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => setIsMounted(true), []);
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   if (!isMounted) return null;
 
   const maxWear = Math.max(telemetry.tireWear.fl, telemetry.tireWear.fr, telemetry.tireWear.rl, telemetry.tireWear.rr);

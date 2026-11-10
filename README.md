@@ -340,14 +340,30 @@ WATSONX_MODEL_ID=ibm/granite-13b-instruct-v2
 # (Optional) IBM Docling & Langflow Keys if running external orchestration
 DOCLING_KEY=your_docling_key
 LANGFLOW_API_KEY=your_langflow_key
+
+# (Optional) AWS DynamoDB Persistence Configuration
+AWS_REGION=us-east-1
+AWS_ACCESS_KEY_ID=your_aws_access_key_id
+AWS_SECRET_ACCESS_KEY=your_aws_secret_access_key
+DYNAMODB_TABLE_NAME=aeros-xai-telemetry
+DYNAMODB_ENDPOINT=
 ```
-*(Note: If environment variables are omitted, AEROS-XAI automatically operates in **Simulation Fallback Mode** to ensure the dashboard remains functional for demonstrations).*
+*(Note: If environment variables are omitted, AEROS-XAI automatically operates in **Simulation & In-Memory Fallback Mode** to ensure the dashboard remains functional for offline demonstrations).*
 
 ### 4. Launch Development Server
 ```bash
 npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) in your web browser to access the dashboard.
+
+### 5. Automated Testing & CI/CD
+AEROS-XAI includes unit and integration tests powered by **Vitest** and a 3-stage **GitHub Actions** pipeline (`.github/workflows/ci.yml`) with containerized `amazon/dynamodb-local` verification:
+```bash
+npm run lint       # ESLint static code analysis
+npm run typecheck  # TypeScript strict type check
+npm run test       # Run Vitest unit & DynamoDB/API integration tests
+npm run build      # Production Next.js build verification
+```
 
 ---
 

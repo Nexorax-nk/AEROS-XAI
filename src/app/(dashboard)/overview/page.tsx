@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useRef, useSyncExternalStore } from "react";
 import { Target, CircleDashed, Disc, Heart, Droplet, Cloud, MessageSquareCode } from "lucide-react";
 import { PieChart, Pie, Cell, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, ReferenceLine, LineChart } from "recharts";
+
+const emptySubscribe = () => () => {};
 
 const performanceHistory = [
   { lap: 7, actualLoss: -0.42, optimalPace: -0.40, delta: -0.02 },
@@ -25,10 +27,8 @@ const sparklineDataRed = [{ v: 0 }, { v: 1 }, { v: 0.5 }, { v: 2 }, { v: 1.5 }, 
 const sparklineDataGreen = [{ v: 2 }, { v: 1 }, { v: 3 }, { v: 2.5 }, { v: 4 }, { v: 3.5 }, { v: 5 }];
 
 const NeuropitOverviewComponent = () => {
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const terminalEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { setIsMounted(true); }, []);
 
   if (!isMounted) return <div className="h-full bg-[#050505] p-5"></div>;
 

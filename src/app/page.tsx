@@ -112,8 +112,8 @@ export default function LandingPage() {
           
           <div className="border-l-4 border-[#e00016] pl-6 mb-12">
             <p className="text-[#b0b0b0] text-lg font-light italic leading-relaxed max-w-lg">
-              "Knowing you're slower doesn't help.<br />
-              Knowing <strong className="text-[#e00016] font-black normal-case not-italic">why</strong> you're slower helps."
+              &ldquo;Knowing you&apos;re slower doesn&apos;t help.<br />
+              Knowing <strong className="text-[#e00016] font-black normal-case not-italic">why</strong> you&apos;re slower helps.&rdquo;
             </p>
           </div>
 
@@ -641,7 +641,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <p className="text-[#a0a0a0] text-sm leading-relaxed mb-6 font-bold italic">
-                "Our replay engine actively streams real OpenF1 telemetry JSON files at exactly 10Hz, injecting authentic Speed, RPM, and Gear data into the dashboard in real-time."
+                &ldquo;Our replay engine actively streams real OpenF1 telemetry JSON files at exactly 10Hz, injecting authentic Speed, RPM, and Gear data into the dashboard in real-time.&rdquo;
               </p>
               <div className="flex flex-wrap gap-2">
                 {['Live Speed', 'Live RPM', 'Live Gears', 'Throttle', 'Brake', '10Hz Stream Rate'].map(tag => (
@@ -662,7 +662,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <p className="text-[#a0a0a0] text-sm leading-relaxed mb-6 font-bold italic">
-                "Because APIs don't broadcast driver heart rate or exact tire wear, we run continuous mathematical physics models that react instantly to the real speed telemetry."
+                &ldquo;Because APIs don&apos;t broadcast driver heart rate or exact tire wear, we run continuous mathematical physics models that react instantly to the real speed telemetry.&rdquo;
               </p>
               <div className="flex flex-wrap gap-2">
                 {['Tire Wear %', 'Brake Temps', 'Driver HR (bpm)', 'Hydration', 'G-Force'].map(tag => (
@@ -704,7 +704,7 @@ export default function LandingPage() {
                 </div>
               </div>
               <p className="text-[#a0a0a0] text-sm leading-relaxed mb-6">
-                By downloading a specific high-speed snippet of Max Verstappen's telemetry into a local JSON file, we guarantee the live-demo will never fail due to API rate limits.
+                By downloading a specific high-speed snippet of Max Verstappen&apos;s telemetry into a local JSON file, we guarantee the live-demo will never fail due to API rate limits.
               </p>
               <div className="flex flex-wrap gap-2">
                 {['Locally Cached JSON', 'No Rate Limits', 'Max Verstappen Abu Dhabi'].map(tag => (

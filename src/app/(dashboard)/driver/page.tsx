@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTelemetry } from "@/context/TelemetryContext";
+
+const emptySubscribe = () => () => {};
 
 export default function DriverPage() {
   const { telemetry } = useTelemetry();
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   // Rolling history buffers
   const [hrHistory, setHrHistory] = useState<number[]>(Array(80).fill(120));
@@ -15,8 +17,6 @@ export default function DriverPage() {
 
   // ECG phase for realistic waveform
   const phaseRef = useRef(0);
-
-  useEffect(() => setIsMounted(true), []);
 
   useEffect(() => {
     if (!isMounted) return;

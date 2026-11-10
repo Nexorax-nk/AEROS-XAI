@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useSyncExternalStore } from "react";
 import { useTelemetry } from "@/context/TelemetryContext";
 import { AlertCircle, Gauge, Flame, Wind, Activity } from "lucide-react";
 
+const emptySubscribe = () => () => {};
+
 export default function VehiclePage() {
   const { telemetry, agentResults, config, setConfig } = useTelemetry();
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => setIsMounted(true), []);
+  const isMounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const getTireColor = (temp: number, wear: number) => {
     if (wear > 60 || temp > 120) return '#ff003c'; // High risk - Red
